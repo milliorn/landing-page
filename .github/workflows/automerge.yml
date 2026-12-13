@@ -29,15 +29,7 @@ jobs:
     if: ${{ github.event.pull_request.user.login == 'dependabot[bot]' }}
     env:
       PR_URL: ${{ github.event.pull_request.html_url }}
-      # PAT, not GITHUB_TOKEN: a GITHUB_TOKEN-authored merge can't trigger
-      # other workflow runs (GitHub's anti-recursion protection), so it would
-      # silently never fire dependabot-rebase-cascade.yml's trigger, and
-      # stale sibling PRs would never get rebased. A PAT-authenticated merge
-      # is a normal event and triggers it correctly. Needs Contents:
-      # read/write in addition to Pull requests: read/write, or --auto fails
-      # with "Resource not accessible by personal access token
-      # (enablePullRequestAutoMerge)".
-      GH_TOKEN: ${{ secrets.DEPENDABOT_REBASE_PAT }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     steps:
       - name: Dependabot metadata
