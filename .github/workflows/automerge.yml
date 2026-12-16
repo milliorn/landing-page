@@ -36,33 +36,26 @@ jobs:
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      # Allow: github_actions (major version tags are safe), patch/minor npm/pip/etc.,
-      # or grouped PRs where update-type is null (dependabot.yml already blocks npm majors).
-      # Deny: anything else (unexpected major npm/pip bumps that slip through).
-      - name: Decide
-        id: decision
+      # One step so the metadata enters the shell in one place, through env
+      # rather than inline ${{ }}, and is never parsed as part of the script.
+      # Deny an unknown (empty/"null") update-type first: dependabot.yml's
+      # major-version ignore doesn't cover security updates. Then allow
+      # github_actions (major version tags are safe) or patch/minor updates.
+      # Deny anything else (unexpected major bumps that slip through).
+      # --auto queues the merge so required checks (e.g. dependency-review)
+      # must pass before it goes through.
+      - name: Approve and merge, or close
+        env:
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
         run: |
-          ecosystem="${{ steps.metadata.outputs.package-ecosystem }}"
-          update_type="${{ steps.metadata.outputs.update-type }}"
-          if [[ "$ecosystem" == "github_actions" ]] || \
-             [[ "$update_type" == "version-update:semver-patch" ]] || \
-             [[ "$update_type" == "version-update:semver-minor" ]] || \
-             [[ "$update_type" == "null" ]] || \
-             [[ -z "$update_type" ]]; then
-            echo "action=allow" >> "$GITHUB_OUTPUT"
+          if [[ -z "$UPDATE_TYPE" || "$UPDATE_TYPE" == "null" ]]; then
+            gh pr close "$PR_URL" --comment "Auto-closed: fetch-metadata could not determine the update-type for this \`${ECOSYSTEM}\` update, so it can't be auto-merged."
+          elif [[ "$ECOSYSTEM" == "github_actions" ||
+                  "$UPDATE_TYPE" == "version-update:semver-patch" ||
+                  "$UPDATE_TYPE" == "version-update:semver-minor" ]]; then
+            gh pr review "$PR_URL" --approve -b "Auto-approved: **${UPDATE_TYPE}** ${ECOSYSTEM} update."
+            gh pr merge "$PR_URL" --squash --auto
           else
-            echo "action=deny" >> "$GITHUB_OUTPUT"
+            gh pr close "$PR_URL" --comment "Auto-closed: ecosystem \`${ECOSYSTEM}\` / update-type \`${UPDATE_TYPE}\` did not match any allow-list rule. Check dependabot.yml if this is unexpected."
           fi
-
-      # --auto queues the merge so all required branch protection checks must
-      # pass first (e.g. dependency-review) before the merge goes through.
-      - name: Allow — approve and merge
-        if: steps.decision.outputs.action == 'allow'
-        run: |
-          gh pr review "$PR_URL" --approve -b "Auto-approved: **${{ steps.metadata.outputs.update-type }}** ${{ steps.metadata.outputs.package-ecosystem }} update."
-          gh pr merge "$PR_URL" --squash --auto
-
-      - name: Deny — unexpected update
-        if: steps.decision.outputs.action == 'deny'
-        run: |
-          gh pr close "$PR_URL" --comment "Auto-closed: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Check dependabot.yml if this is unexpected."
