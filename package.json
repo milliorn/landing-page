@@ -28,7 +28,7 @@
     "url": "https://github.com/milliorn/landing-page.git"
   },
   "engines": {
-    "node": ">=26.15.0"
+    "node": ">=26.0.0"
   },
   "private": true,
   "dependencies": {
