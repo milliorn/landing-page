@@ -36,8 +36,12 @@ jobs:
         id: metadata
         uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
 
-      # Allow: github_actions (major version tags are safe), patch/minor npm/pip/etc.,
-      # or grouped PRs where update-type is null (dependabot.yml already blocks npm majors).
+      # Deny first: an empty or "null" update-type means fetch-metadata could
+      # not tell what kind of bump this is (e.g. a security PR that bumps one
+      # package at several versions). dependabot.yml's major-version ignore does
+      # not cover security updates, so an unknown type is never auto-merged.
+      # Allow: github_actions (major version tags are safe) or patch/minor
+      # updates in any ecosystem.
       # Deny: anything else (unexpected major npm/pip bumps that slip through).
       - name: Decide
         id: decision
@@ -47,11 +51,11 @@ jobs:
           ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
           UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
         run: |
-          if [[ "$ECOSYSTEM" == "github_actions" ]] || \
+          if [[ -z "$UPDATE_TYPE" ]] || [[ "$UPDATE_TYPE" == "null" ]]; then
+            echo "action=deny" >> "$GITHUB_OUTPUT"
+          elif [[ "$ECOSYSTEM" == "github_actions" ]] || \
              [[ "$UPDATE_TYPE" == "version-update:semver-patch" ]] || \
-             [[ "$UPDATE_TYPE" == "version-update:semver-minor" ]] || \
-             [[ "$UPDATE_TYPE" == "null" ]] || \
-             [[ -z "$UPDATE_TYPE" ]]; then
+             [[ "$UPDATE_TYPE" == "version-update:semver-minor" ]]; then
             echo "action=allow" >> "$GITHUB_OUTPUT"
           else
             echo "action=deny" >> "$GITHUB_OUTPUT"
