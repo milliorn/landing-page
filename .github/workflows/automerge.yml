@@ -41,14 +41,17 @@ jobs:
       # Deny: anything else (unexpected major npm/pip bumps that slip through).
       - name: Decide
         id: decision
+        # Metadata goes in through env, not inline ${{ }}, so the values are
+        # never parsed as part of the shell script.
+        env:
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
         run: |
-          ecosystem="${{ steps.metadata.outputs.package-ecosystem }}"
-          update_type="${{ steps.metadata.outputs.update-type }}"
-          if [[ "$ecosystem" == "github_actions" ]] || \
-             [[ "$update_type" == "version-update:semver-patch" ]] || \
-             [[ "$update_type" == "version-update:semver-minor" ]] || \
-             [[ "$update_type" == "null" ]] || \
-             [[ -z "$update_type" ]]; then
+          if [[ "$ECOSYSTEM" == "github_actions" ]] || \
+             [[ "$UPDATE_TYPE" == "version-update:semver-patch" ]] || \
+             [[ "$UPDATE_TYPE" == "version-update:semver-minor" ]] || \
+             [[ "$UPDATE_TYPE" == "null" ]] || \
+             [[ -z "$UPDATE_TYPE" ]]; then
             echo "action=allow" >> "$GITHUB_OUTPUT"
           else
             echo "action=deny" >> "$GITHUB_OUTPUT"
@@ -58,11 +61,17 @@ jobs:
       # pass first (e.g. dependency-review) before the merge goes through.
       - name: Allow — approve and merge
         if: steps.decision.outputs.action == 'allow'
+        env:
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
         run: |
-          gh pr review "$PR_URL" --approve -b "Auto-approved: **${{ steps.metadata.outputs.update-type }}** ${{ steps.metadata.outputs.package-ecosystem }} update."
+          gh pr review "$PR_URL" --approve -b "Auto-approved: **${UPDATE_TYPE}** ${ECOSYSTEM} update."
           gh pr merge "$PR_URL" --squash --auto
 
       - name: Deny — unexpected update
         if: steps.decision.outputs.action == 'deny'
+        env:
+          ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
         run: |
-          gh pr close "$PR_URL" --comment "Auto-closed: ecosystem \`${{ steps.metadata.outputs.package-ecosystem }}\` / update-type \`${{ steps.metadata.outputs.update-type }}\` did not match any allow-list rule. Check dependabot.yml if this is unexpected."
+          gh pr close "$PR_URL" --comment "Auto-closed: ecosystem \`${ECOSYSTEM}\` / update-type \`${UPDATE_TYPE}\` did not match any allow-list rule. Check dependabot.yml if this is unexpected."
