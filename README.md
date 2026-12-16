@@ -13,7 +13,7 @@ A template landing page built with React 19, TypeScript, Tailwind CSS 4, and Vit
 
 ## Prerequisites
 
-- Node.js >= 24
+- Node.js >= 26 (`.nvmrc` pins the version used for development and CI)
 
 ## Getting Started
 
