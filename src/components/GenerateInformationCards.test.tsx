@@ -17,7 +17,6 @@ describe("GenerateInformationCards", () => {
       const image = within(caption.parentElement!).getByRole("img", {
         name: card.alt,
       });
-      expect(image).toHaveAttribute("alt", card.alt);
       expect(image).toHaveAttribute("src", card.imgSrc);
       expect(image).toHaveAttribute("width", String(card.width));
       expect(image).toHaveAttribute("height", String(card.height));
